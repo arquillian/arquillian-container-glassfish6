@@ -63,7 +63,9 @@ The project has five Maven modules:
 - Similar structure to managed, but no server lifecycle control
 
 ### 4. **embedded** (`arquillian-glassfish-embedded`)
-- Embedded container adapter — boots GlassFish in-process via `ee.omnifish.glassfish:glassfish-admin` (`HostedGlassFish`)
+- Embedded container adapter — boots GlassFish in-process directly via the official
+  GlassFish embedded API (`org.glassfish.main.extras:glassfish-embedded-all`):
+  `GlassFishRuntime.bootstrap()` / `newGlassFish(GlassFishProperties)`.
 - **Key classes:** `GlassFishContainer`, `GlassFishConfiguration`, `GlassFishExtension`
 
 ### 5. **integration-tests** (`arquillian-glassfish-tests`)

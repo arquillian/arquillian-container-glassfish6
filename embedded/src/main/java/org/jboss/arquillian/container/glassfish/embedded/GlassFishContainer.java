@@ -18,7 +18,6 @@
 package org.jboss.arquillian.container.glassfish.embedded;
 
 import java.io.File;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +32,7 @@ import org.glassfish.embeddable.CommandResult;
 import org.glassfish.embeddable.CommandRunner;
 import org.glassfish.embeddable.GlassFish;
 import org.glassfish.embeddable.GlassFishException;
+import org.glassfish.embeddable.GlassFishProperties;
 import org.glassfish.embeddable.GlassFishRuntime;
 import org.glassfish.embeddable.web.Context;
 import org.glassfish.embeddable.web.VirtualServer;
@@ -50,18 +50,17 @@ import org.jboss.shrinkwrap.api.spec.EnterpriseArchive;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.jboss.shrinkwrap.descriptor.api.Descriptor;
 
-import ee.omnifish.glassfish.admin.embedded.HostedGlassFish;
-
 import static java.util.Arrays.asList;
 import static java.util.Arrays.copyOfRange;
 import static org.jboss.shrinkwrap.api.Filters.include;
 import static org.jboss.arquillian.container.glassfish.embedded.ShrinkWrapUtil.toURL;
 
 /**
- * Runs GlassFish Embedded in the test JVM, from the test class path, through
- * {@link HostedGlassFish}: it boots at {@link #start}, and {@link #stop}
- * stops it, disposes of it and shuts its runtime down, so that it can start
- * again in the same JVM.
+ * Runs GlassFish Embedded in the test JVM, from the test class path, bootstrapped
+ * directly through the official GlassFish embedded API
+ * ({@link GlassFishRuntime#bootstrap()}, {@link GlassFishRuntime#newGlassFish(GlassFishProperties)}):
+ * it boots at {@link #start}, and {@link #stop} stops it and shuts the runtime down,
+ * so that it can start again in the same JVM.
  * <p>
  * Based on the OmniFish EE Arquillian GlassFish embedded container
  * (https://github.com/OmniFish-EE/arquillian-container-glassfish/tree/main/glassfish-embedded).
@@ -77,7 +76,7 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     private static final String ADDRESS = "localhost";
 
     private GlassFishConfiguration configuration;
-    private HostedGlassFish hosted;
+    private GlassFishRuntime runtime;
     private GlassFish glassfish;
 
     private boolean cleanup;
@@ -112,40 +111,50 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     @Override
     public void start() throws LifecycleException {
         boolean ownConfig = configuration.getInstanceRoot() != null || configuration.getConfigurationXml() != null;
-        HostedGlassFish.Settings settings = new HostedGlassFish.Settings()
-            .configReadOnly(configuration.isConfigurationReadOnly());
+
+        // Point the embedded runtime at the GlassFish installation, if configured.
         if (configuration.getInstallRoot() != null) {
-            settings.installRoot(Paths.get(configuration.getInstallRoot()));
-        }
-        if (configuration.getInstanceRoot() != null) {
-            settings.instanceRoot(Paths.get(configuration.getInstanceRoot()));
-        }
-        if (configuration.getConfigurationXml() != null) {
-            settings.configFile(Paths.get(configuration.getConfigurationXml()));
-        }
-        boolean setsHttpPort = !ownConfig || configuration.isBindHttpPortSet();
-        if (setsHttpPort) {
-            bindHttpPort = configuration.getBindHttpPort();
-            settings.httpPort(bindHttpPort);
-        }
-        if (!ownConfig || configuration.isBindHttpsPortSet()) {
-            bindHttpsPort = configuration.getBindHttpsPort();
-            settings.httpsPort(bindHttpsPort);
+            System.setProperty("com.sun.aas.installRoot", configuration.getInstallRoot());
         }
 
         try {
-            // The test class path's GlassFish, as GlassFishRuntime.bootstrap() takes it.
-            hosted = HostedGlassFish.start(GlassFishRuntime.class.getClassLoader(), settings);
-            glassfish = hosted.glassfish();
+            GlassFishRuntime bootstrap = GlassFishRuntime.bootstrap();
+            GlassFishProperties props = new GlassFishProperties();
+
+            boolean setsHttpPort = !ownConfig || configuration.isBindHttpPortSet();
+            if (setsHttpPort) {
+                bindHttpPort = configuration.getBindHttpPort();
+                props.setPort("http-listener", bindHttpPort);
+            }
+            if (!ownConfig || configuration.isBindHttpsPortSet()) {
+                bindHttpsPort = configuration.getBindHttpsPort();
+                props.setPort("https-listener", bindHttpsPort);
+            }
+
+            runtime = bootstrap;
+            glassfish = runtime.newGlassFish(props);
+            glassfish.start();
             registerCleanup();
             if (!setsHttpPort) {
                 readBindingHttpPort();
             }
             bindCommandRunner();
         } catch (Exception e) {
-            if (hosted != null) {
-                hosted.close();
-                hosted = null;
+            if (glassfish != null) {
+                try {
+                    glassfish.stop();
+                } catch (Exception stopEx) {
+                    log.log(Level.WARNING, "Failed to stop GlassFish after start failure", stopEx);
+                }
+                glassfish = null;
+            }
+            if (runtime != null) {
+                try {
+                    runtime.shutdown();
+                } catch (Exception stopEx) {
+                    log.log(Level.WARNING, "Failed to shutdown GlassFish runtime after start failure", stopEx);
+                }
+                runtime = null;
             }
             throw new LifecycleException("Could not start GlassFish Embedded", e);
         }
@@ -180,7 +189,7 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
 
     @Override
     public void stop() throws LifecycleException {
-        if (hosted == null) {
+        if (glassfish == null) {
             return;
         }
 
@@ -189,9 +198,19 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
         } catch (Exception e) {
             throw new LifecycleException("Could not stop GlassFish Embedded", e);
         } finally {
-            hosted.close();
-            hosted = null;
-            glassfish = null;
+            try {
+                glassfish.stop();
+            } catch (Exception e) {
+                log.log(Level.WARNING, "Failed to stop GlassFish", e);
+            } finally {
+                try {
+                    runtime.shutdown();
+                } catch (Exception e) {
+                    log.log(Level.WARNING, "Failed to shutdown GlassFish runtime", e);
+                }
+                glassfish = null;
+                runtime = null;
+            }
         }
     }
 
