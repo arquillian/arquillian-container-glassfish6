@@ -49,7 +49,7 @@ The project has five Maven modules:
 - Shared utilities and configuration for managed, remote and embedded containers
 - **Key classes:**
   - `GlassFishContainerConfiguration` — Base configuration with properties like `adminHost`, `adminPort`, `adminHttps`, `adminUser`, `adminPassword`
-  - `GlassFishAdminClient` — REST API client for GlassFish admin interface, built on the official `ee.omnifish.glassfish:glassfish-admin-rest` client
+  - `GlassFishAdminClient` — REST API client for GlassFish admin interface, built on the official `org.glassfish.main.admin:rest-client` client
 
 ### 2. **managed** (`arquillian-glassfish-managed`)
 - Managed container adapter — Arquillian controls GlassFish lifecycle
@@ -95,7 +95,7 @@ Use profile combinations: `-Pmanaged,v8`, `-Premote,v9`, `-Pembedded`
 - Server logs on test failure uploaded to CI artifacts (see workflows)
 
 ### REST API Client
-- Uses the official GlassFish admin REST client (`ee.omnifish.glassfish:glassfish-admin-rest`, `AdminRestClient`) instead of a custom client
+- Uses the official GlassFish admin REST client (`org.glassfish.main.admin:rest-client`) instead of a custom client
 - Admin REST API operations use multipart form-data for deployments
 - GlassFish admin user/password required for remote operations
 

@@ -14,7 +14,7 @@ This fork brings the original project up to date with:
 - Support for GlassFish 8.x/9.x and Jakarta EE 10 APIs
 - Java 21+ baseline
 - Arquillian Core 1.10.x with JUnit 5
-- Official GlassFish admin REST API (`ee.omnifish.glassfish:glassfish-admin-rest`) instead of a custom client
+- Official GlassFish admin REST API (`org.glassfish.main.admin:rest-client`) instead of a custom client
 - GlassFish Embedded container module (boots GlassFish in-process via `glassfish-admin`)
 - Published to Maven Central for easy dependency management
 
