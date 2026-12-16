@@ -66,7 +66,7 @@ The project has five Maven modules:
 - Embedded container adapter — boots GlassFish in-process directly via the official
   GlassFish embedded API (`org.glassfish.main.extras:glassfish-embedded-all`):
   `GlassFishRuntime.bootstrap()` / `newGlassFish(GlassFishProperties)`.
-- **Key classes:** `GlassFishContainer`, `GlassFishConfiguration`, `GlassFishExtension`
+- **Key classes:** `EmbeddedDeployableContainer`, `EmbeddedContainerConfiguration`, `EmbeddedContainerExtension`
 
 ### 5. **integration-tests** (`arquillian-glassfish-tests`)
 - Integration test suite for all adapters

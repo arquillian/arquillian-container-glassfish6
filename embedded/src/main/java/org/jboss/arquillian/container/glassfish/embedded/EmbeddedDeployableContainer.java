@@ -64,10 +64,12 @@ import static org.jboss.arquillian.container.glassfish.embedded.ShrinkWrapUtil.t
  * <p>
  * Based on the OmniFish EE Arquillian GlassFish embedded container
  * (https://github.com/OmniFish-EE/arquillian-container-glassfish/tree/main/glassfish-embedded).
+ *
+ * @see ManagedDeployableContainer
  */
-public class GlassFishContainer implements DeployableContainer<GlassFishConfiguration> {
+public class EmbeddedDeployableContainer implements DeployableContainer<EmbeddedContainerConfiguration> {
 
-    private static final Logger log = Logger.getLogger(GlassFishContainer.class.getName());
+    private static final Logger log = Logger.getLogger(EmbeddedDeployableContainer.class.getName());
 
     private static final String SYSTEM_PROPERTY_REGEX = "\\$\\{(.*)\\}";
     private static final String COMMAND_ADD_RESOURCES = "add-resources";
@@ -75,7 +77,7 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     // TODO: open configuration up for bind address
     private static final String ADDRESS = "localhost";
 
-    private GlassFishConfiguration configuration;
+    private EmbeddedContainerConfiguration configuration;
     private GlassFishRuntime runtime;
     private GlassFish glassfish;
 
@@ -85,8 +87,8 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     private int bindHttpsPort;
 
     @Override
-    public Class<GlassFishConfiguration> getConfigurationClass() {
-        return GlassFishConfiguration.class;
+    public Class<EmbeddedContainerConfiguration> getConfigurationClass() {
+        return EmbeddedContainerConfiguration.class;
     }
 
     @Override
@@ -95,10 +97,10 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     }
 
     @Override
-    public void setup(GlassFishConfiguration configuration) {
+    public void setup(EmbeddedContainerConfiguration configuration) {
         this.configuration = configuration;
         // An instance root that exists already is the user's, which stays.
-        cleanup = configuration.getCleanup()
+        cleanup = configuration.isCleanup()
             && (configuration.getInstanceRoot() == null || !new File(configuration.getInstanceRoot()).exists());
     }
 
@@ -121,12 +123,12 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
             GlassFishRuntime bootstrap = GlassFishRuntime.bootstrap();
             GlassFishProperties props = new GlassFishProperties();
 
-            boolean setsHttpPort = !ownConfig || configuration.isBindHttpPortSet();
+            boolean setsHttpPort = !ownConfig || configuration.getBindHttpPort() != 0;
             if (setsHttpPort) {
                 bindHttpPort = configuration.getBindHttpPort();
                 props.setPort("http-listener", bindHttpPort);
             }
-            if (!ownConfig || configuration.isBindHttpsPortSet()) {
+            if (!ownConfig || configuration.getBindHttpsPort() != 0) {
                 bindHttpsPort = configuration.getBindHttpsPort();
                 props.setPort("https-listener", bindHttpsPort);
             }
@@ -237,7 +239,7 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
     public ProtocolMetaData deploy(Archive<?> archive) throws DeploymentException {
         String deploymentName = createDeploymentName(archive.getName());
         try {
-            glassfish.getDeployer().deploy(toURL(archive), "--name", deploymentName);
+            glassfish.getDeployer().deploy(ShrinkWrapUtil.toURL(archive), "--name", deploymentName);
         } catch (Exception e) {
             throw new DeploymentException("Could not deploy " + archive.getName(), e);
         }
@@ -263,7 +265,7 @@ public class GlassFishContainer implements DeployableContainer<GlassFishConfigur
             return new String[] {createDeploymentName(archive.getName())};
         } else if (archive instanceof EnterpriseArchive) {
             List<String> deploymentNames = new ArrayList<>();
-            for (ArchivePath path : archive.getContent(include(".*\\.war")).keySet()) {
+            for (ArchivePath path : archive.getContent(org.jboss.shrinkwrap.api.Filters.include(".*\\.war")).keySet()) {
                 deploymentNames.add(createDeploymentName(path.get()));
             }
 

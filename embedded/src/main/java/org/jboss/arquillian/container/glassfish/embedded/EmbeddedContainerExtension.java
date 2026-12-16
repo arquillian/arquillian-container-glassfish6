@@ -23,11 +23,13 @@ import org.jboss.arquillian.core.spi.LoadableExtension;
 
 /**
  * Registers the embedded GlassFish container with Arquillian.
+ *
+ * @see ManagedContainerExtension
  */
-public class GlassFishExtension implements LoadableExtension {
+public class EmbeddedContainerExtension implements LoadableExtension {
 
     @Override
     public void register(LoadableExtension.ExtensionBuilder builder) {
-        builder.service(DeployableContainer.class, GlassFishContainer.class);
+        builder.service(DeployableContainer.class, EmbeddedDeployableContainer.class);
     }
 }
