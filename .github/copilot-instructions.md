@@ -62,7 +62,7 @@ The project has five Maven modules:
 - Remote container adapter — Connects to a pre-running GlassFish instance via admin REST API
 - Similar structure to managed, but no server lifecycle control
 
-### 4. **glassfish-embedded** (`arquillian-glassfish-embedded`)
+### 4. **embedded** (`arquillian-glassfish-embedded`)
 - Embedded container adapter — boots GlassFish in-process via `ee.omnifish.glassfish:glassfish-admin` (`HostedGlassFish`)
 - **Key classes:** `GlassFishContainer`, `GlassFishConfiguration`, `GlassFishExtension`
 

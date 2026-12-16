@@ -83,7 +83,7 @@ arquillian-container-glassfish-jakarta/
 ├── common/                           # Shared utilities: admin client, config
 ├── managed/                          # Managed container adapter (Arquillian controls lifecycle)
 ├── remote/                           # Remote container adapter (connects to running GlassFish)
-├── glassfish-embedded/               # Embedded container adapter (boots GlassFish in-process)
+├── embedded/                     # Embedded container adapter (boots GlassFish in-process)
 ├── integration-tests/                # Integration test suite for all adapters
 ├── pom.xml                           # Parent POM with dependency BOMs
 └── .github/copilot-instructions.md   # Detailed architecture and build commands

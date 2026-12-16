@@ -73,7 +73,7 @@
     <module>common</module>
     <module>managed</module>
     <module>remote</module>
-    <module>glassfish-embedded</module>
+    <module>embedded</module>
     <module>integration-tests</module>
   </modules>
 
