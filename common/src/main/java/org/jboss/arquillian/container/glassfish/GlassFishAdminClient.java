@@ -25,6 +25,8 @@ import org.jboss.arquillian.container.spi.client.protocol.metadata.Servlet;
 import org.jboss.shrinkwrap.api.Archive;
 import org.jboss.shrinkwrap.api.exporter.ZipExporter;
 
+import jakarta.ws.rs.client.Client;
+import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation.Builder;
 import jakarta.ws.rs.core.MediaType;
@@ -35,13 +37,21 @@ import org.glassfish.admin.rest.client.RestResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 /**
  * Single entry point for the GlassFish admin API. It encapsulates the
@@ -50,11 +60,13 @@ import java.util.logging.Logger;
  * <p>
  * All administration calls are delegated to the official GlassFish admin REST
  * client ({@link RestClient} from {@code org.glassfish.main.admin:rest-client}),
- * replacing the previous custom {@code java.net.http.HttpClient} based client.
+ * which {@link GlassFishAdminClient} uses (composition) rather than extends.
+ * The {@link RestClient} supplies the connection configuration and the base
+ * admin URL; a JAX-RS {@link Client} performs the actual admin REST requests.
  * <p>
  * Extracted from the GlassFish 3.1 remote container.
  */
-public class GlassFishAdminClient extends RestClient {
+public class GlassFishAdminClient {
 
     /**
      * Admin Server key for the admin request.
@@ -68,6 +80,16 @@ public class GlassFishAdminClient extends RestClient {
 
     private static final Logger log = Logger.getLogger(GlassFishAdminClient.class.getName());
 
+    /**
+     * The official GlassFish admin REST client (used, not extended).
+     */
+    private final RestClient restClient;
+
+    /**
+     * JAX-RS client used to issue the admin REST requests.
+     */
+    private final Client httpClient;
+
     private final String target;
 
     private final String adminBaseUrl;
@@ -79,19 +101,27 @@ public class GlassFishAdminClient extends RestClient {
     private NodeAddress nodeAddress = null;
 
     /**
-     * GlassFish admin client constructor. Builds an official {@link RestClient} for the
-     * configured DAS.
+     * GlassFish admin client constructor. Builds an official {@link RestClient}
+     * for the configured DAS and a JAX-RS client for the admin REST requests.
      */
     public GlassFishAdminClient(GlassFishContainerConfiguration configuration) {
-        super(configuration.getAdminHost(), configuration.getAdminPort(),
-            configuration.isAdminHttps(),
-            configuration.getAdminUser(), configuration.getAdminPassword());
         this.configuration = configuration;
         this.target = configuration.getTarget();
 
         String scheme = configuration.isAdminHttps() ? "https://" : "http://";
         DASUrl = scheme + configuration.getAdminHost() + ":" + configuration.getAdminPort();
-        adminBaseUrl = DASUrl + "/management/domain";
+
+        // Use (not extend) the official GlassFish admin REST client for connection config + base URL.
+        this.restClient = new RestClient(
+            configuration.getAdminHost(),
+            configuration.getAdminPort(),
+            configuration.isAdminHttps(),
+            configuration.getAdminUser(),
+            configuration.getAdminPassword());
+        // RestClient.getRestUrl() returns http(s)://host:port/management/domain
+        this.adminBaseUrl = restClient.getRestUrl();
+
+        this.httpClient = buildHttpClient(configuration);
     }
 
     /**
@@ -100,6 +130,67 @@ public class GlassFishAdminClient extends RestClient {
      */
     void setNodeAddress(NodeAddress nodeAddress) {
         this.nodeAddress = nodeAddress;
+    }
+
+    /**
+     * Builds a JAX-RS client configured to trust the GlassFish admin listener's
+     * self-signed certificate and to authenticate with HTTP Basic when credentials
+     * are provided.
+     */
+    private Client buildHttpClient(GlassFishContainerConfiguration configuration) {
+        ClientBuilder builder = ClientBuilder.newBuilder()
+            .sslContext(createTrustAllSslContext());
+        String user = configuration.getAdminUser();
+        String password = configuration.getAdminPassword();
+        if (user != null) {
+            String credentials = user + ":" + (password != null ? password : "");
+            String encoded = Base64.getEncoder().encodeToString(credentials.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            builder.register(new AuthFilter(encoded));
+        }
+        return builder.build();
+    }
+
+    private static SSLContext createTrustAllSslContext() {
+        try {
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(null, new TrustManager[] {
+                new X509TrustManager() {
+                    @Override
+                    public X509Certificate[] getAcceptedIssuers() {
+                        return new X509Certificate[0];
+                    }
+
+                    @Override
+                    public void checkClientTrusted(X509Certificate[] certs, String authType) {
+                        // trust all clients
+                    }
+
+                    @Override
+                    public void checkServerTrusted(X509Certificate[] certs, String authType) {
+                        // trust all servers
+                    }
+                }
+            }, new SecureRandom());
+            return sslContext;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to configure trust-all SSL context", e);
+        }
+    }
+
+    /**
+     * Adds the HTTP Basic authorization header when credentials are configured.
+     */
+    private static class AuthFilter implements jakarta.ws.rs.client.ClientRequestFilter {
+        private final String encoded;
+
+        AuthFilter(String encoded) {
+            this.encoded = encoded;
+        }
+
+        @Override
+        public void filter(jakarta.ws.rs.client.ClientRequestContext requestContext) {
+            requestContext.getHeaders().add("Authorization", "Basic " + encoded);
+        }
     }
 
     /**
@@ -458,12 +549,12 @@ public class GlassFishAdminClient extends RestClient {
     }
 
     // ----------------------------------------------------------------------
-    // REST calls (delegated to the official GlassFish admin REST client)
+    // REST calls (delegated to the official GlassFish admin REST client's connection)
     // ----------------------------------------------------------------------
 
     private RestResponse get(String path) {
         try {
-            Builder builder = client.target(URI.create(adminBaseUrl + path)).request();
+            Builder builder = httpClient.target(URI.create(adminBaseUrl + path)).request();
             builder.header("X-Requested-By", "GlassFish REST Client");
             builder.header("Accept", MediaType.APPLICATION_XML);
             Response response = builder.get();
@@ -475,7 +566,7 @@ public class GlassFishAdminClient extends RestClient {
 
     private RestResponse post(String path, Entity<?> entity) {
         try {
-            Builder builder = client.target(URI.create(adminBaseUrl + path)).request();
+            Builder builder = httpClient.target(URI.create(adminBaseUrl + path)).request();
             builder.header("X-Requested-By", "GlassFish REST Client");
             builder.header("Accept", MediaType.APPLICATION_XML);
             Response response = builder.post(entity);
@@ -620,27 +711,6 @@ public class GlassFishAdminClient extends RestClient {
         return parseInstances(response);
     }
 
-    private Map<String, InstanceInfo> parseInstances(RestResponse response) {
-        Map<String, InstanceInfo> instances = new HashMap<>();
-        List<?> children = response.getChildren();
-        if (children != null) {
-            for (Object child : children) {
-                if (child instanceof Map) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> childMap = (Map<String, Object>) child;
-                    Object name = childMap.get("name");
-                    Object status = childMap.get("status");
-                    if (name != null) {
-                        instances.put(String.valueOf(name),
-                            new InstanceInfo(String.valueOf(name),
-                                status != null ? String.valueOf(status) : null));
-                    }
-                }
-            }
-        }
-        return instances;
-    }
-
     private String getHostAddress(ServerAttributes serverAttributes) {
         String nodeHost = getNodeConfig(serverAttributes.nodeRef).nodeHost;
         if ("localhost".equals(nodeHost)) {
@@ -773,8 +843,43 @@ public class GlassFishAdminClient extends RestClient {
     }
 
     /** Instances returned by {@code list-instances} or {@code server-ref}. */
-    /** A server instance with its name and status. */
-    private record InstanceInfo(String name, String status) {
+    private static class InstanceInfo {
+        final String name;
+        final String status;
+
+        InstanceInfo(String name, String status) {
+            this.name = name;
+            this.status = status;
+        }
+
+        String name() {
+            return name;
+        }
+
+        String status() {
+            return status;
+        }
+    }
+
+    private Map<String, InstanceInfo> parseInstances(RestResponse response) {
+        Map<String, InstanceInfo> instances = new HashMap<>();
+        List<?> children = response.getChildren();
+        if (children != null) {
+            for (Object child : children) {
+                if (child instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> childMap = (Map<String, Object>) child;
+                    Object name = childMap.get("name");
+                    Object status = childMap.get("status");
+                    if (name != null) {
+                        instances.put(String.valueOf(name),
+                            new InstanceInfo(String.valueOf(name),
+                                status != null ? String.valueOf(status) : null));
+                    }
+                }
+            }
+        }
+        return instances;
     }
 
     /**
