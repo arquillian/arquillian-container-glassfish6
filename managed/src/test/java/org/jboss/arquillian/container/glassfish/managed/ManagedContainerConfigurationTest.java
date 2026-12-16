@@ -35,7 +35,7 @@ class ManagedContainerConfigurationTest {
 
     @Test
     void shouldReadValuesFromSystemProperties() {
-        System.setProperty("glassfish.home", "/opt/glassfish7");
+        System.setProperty("glassfish.home", "/opt/glassfish8");
         System.setProperty("glassfish.domain", "domain1");
         System.setProperty("glassfish.outputToConsole", "false");
         System.setProperty("glassfish.debug", "true");
@@ -44,7 +44,7 @@ class ManagedContainerConfigurationTest {
 
         var config = new ManagedContainerConfiguration();
 
-        assertEquals("/opt/glassfish7", config.getGlassFishHome());
+        assertEquals("/opt/glassfish8", config.getGlassFishHome());
         assertEquals("domain1", config.getDomain());
         assertFalse(config.isOutputToConsole());
         assertTrue(config.isDebug());

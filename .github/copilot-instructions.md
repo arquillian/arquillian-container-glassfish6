@@ -1,6 +1,6 @@
 # Copilot Instructions for Arquillian GlassFish Container
 
-This is a Jakarta EE testing framework that provides Arquillian container adapters for GlassFish 7.x/8.x. It's a personal fork of the upstream [arquillian-container-glassfish6](https://github.com/arquillian/arquillian-container-glassfish6) project, which is no longer actively maintained.
+This is a Jakarta EE testing framework that provides Arquillian container adapters for GlassFish 8.x/9.x. It's a personal fork of the upstream [arquillian-container-glassfish6](https://github.com/arquillian/arquillian-container-glassfish6) project, which is no longer actively maintained.
 
 ## Build & Test Commands
 
@@ -19,20 +19,23 @@ This is a Jakarta EE testing framework that provides Arquillian container adapte
 ./mvnw test -pl managed
 ./mvnw test -pl remote
 
-# Run integration tests with GlassFish 7 managed (default)
+# Run integration tests with GlassFish 8 managed (default)
 ./mvnw verify -pl integration-tests
 
-# Run integration tests with GlassFish 8 managed
-./mvnw verify -pl integration-tests -Pmanaged,v8
-
-# Run integration tests with GlassFish 7 remote container
-./mvnw verify -pl integration-tests -Premote
+# Run integration tests with GlassFish 9 managed
+./mvnw verify -pl integration-tests -Pmanaged,v9
 
 # Run integration tests with GlassFish 8 remote container
 ./mvnw verify -pl integration-tests -Premote,v8
 
+# Run integration tests with GlassFish 9 remote container
+./mvnw verify -pl integration-tests -Premote,v9
+
 # Run integration tests with GlassFish 8 + Derby database
 ./mvnw verify -pl integration-tests -Pmanaged,enableDerby,v8
+
+# Run integration tests with GlassFish Embedded
+./mvnw verify -pl integration-tests -Pembedded
 
 # Run only one integration test class
 ./mvnw verify -pl integration-tests -Pmanaged,v8 -Dtest=TestClassName
@@ -40,32 +43,31 @@ This is a Jakarta EE testing framework that provides Arquillian container adapte
 
 ## Architecture
 
-The project has four Maven modules:
+The project has five Maven modules:
 
 ### 1. **common** (`arquillian-glassfish-common`)
-- Shared utilities and configuration for both managed and remote containers
+- Shared utilities and configuration for managed, remote and embedded containers
 - **Key classes:**
   - `GlassFishContainerConfiguration` — Base configuration with properties like `adminHost`, `adminPort`, `adminHttps`, `adminUser`, `adminPassword`
-  - `GlassFishAdminClient` — REST API client for GlassFish admin interface
-  - `GlassFishRestClient` — HTTP client wrapper (uses `java.net.http.HttpClient`)
-  - `GlassFishXMLParser` — Parses GlassFish XML configuration responses
-  - `MultipartBodyPublisher` — Handles multipart/form-data for file deployments
+  - `GlassFishAdminClient` — REST API client for GlassFish admin interface, built on the official `ee.omnifish.glassfish:glassfish-admin-rest` client
 
 ### 2. **managed** (`arquillian-glassfish-managed`)
 - Managed container adapter — Arquillian controls GlassFish lifecycle
 - **Key classes:**
   - `ManagedDeployableContainer` — Implements `DeployableContainer` SPI
-  - `ManagedServerControl` — Starts/stops GlassFish process
-  - `ManagedContainerConfiguration` — Extends base config with managed-specific properties like `glassfishHome`, `serverArgs`
-- Uses Arquillian Servlet protocol and test enrichers (CDI, EJB, resource injection)
+  - `ManagedServerControl` — Starts/stops GlassFish process via `asadmin`
+  - `ManagedContainerConfiguration` — Extends base config with managed-specific properties like `glassfishHome`
 
 ### 3. **remote** (`arquillian-glassfish-remote`)
 - Remote container adapter — Connects to a pre-running GlassFish instance via admin REST API
 - Similar structure to managed, but no server lifecycle control
-- Best for testing against shared/production-like environments
 
-### 4. **integration-tests** (`arquillian-glassfish-tests`)
-- Integration test suite for both managed and remote adapters
+### 4. **glassfish-embedded** (`arquillian-glassfish-embedded`)
+- Embedded container adapter — boots GlassFish in-process via `ee.omnifish.glassfish:glassfish-admin` (`HostedGlassFish`)
+- **Key classes:** `GlassFishContainer`, `GlassFishConfiguration`, `GlassFishExtension`
+
+### 5. **integration-tests** (`arquillian-glassfish-tests`)
+- Integration test suite for all adapters
 - Uses Arquillian JUnit 5 container integration
 - Deployable tests via ShrinkWrap (creates WAR/JAR archives dynamically)
 - Uses Apache Cargo Maven plugin for remote container lifecycle management
@@ -78,12 +80,14 @@ The project has four Maven modules:
 - Arquillian 1.10.x, JUnit 5, Mockito 5.x across all test scopes
 
 ### Test Profiles
-- **managed** (default) — Managed container with GlassFish 7.1.1
+- **managed** (default) — Managed container with GlassFish 8.0.5
 - **remote** — Remote container (requires Cargo to start GlassFish)
-- **v8** — Overrides GlassFish version to 8.0.4
+- **embedded** — Embedded container (boots GlassFish in-process, no external server)
+- **v8** — Overrides GlassFish version to 8.0.5
+- **v9** — Overrides GlassFish version to 9.0.0-M4
 - **enableDerby** — Adds Derby database to managed container tests
 
-Use profile combinations: `-Pmanaged,v8` or `-Premote,v8`
+Use profile combinations: `-Pmanaged,v8`, `-Premote,v9`, `-Pembedded`
 
 ### Test Organization
 - `*Test.java` naming convention in `src/test/java/`
@@ -91,7 +95,7 @@ Use profile combinations: `-Pmanaged,v8` or `-Premote,v8`
 - Server logs on test failure uploaded to CI artifacts (see workflows)
 
 ### REST API Client
-- Replaced Jersey REST client with `java.net.http.HttpClient` (Java 11+ native HTTP client)
+- Uses the official GlassFish admin REST client (`ee.omnifish.glassfish:glassfish-admin-rest`, `AdminRestClient`) instead of a custom client
 - Admin REST API operations use multipart form-data for deployments
 - GlassFish admin user/password required for remote operations
 
@@ -106,13 +110,13 @@ Use profile combinations: `-Pmanaged,v8` or `-Premote,v8`
 
 ### GitHub Actions Workflows
 - **build.yml** — Compiles all modules, runs unit tests in common
-- **integration-tests.yml** — Runs full integration test matrix (GF7/8 × managed/remote)
+- **integration-tests.yml** — Runs full integration test matrix (GF8/9 × managed/remote + embedded)
 - **maven-publish.yml** — Publishes releases to Maven Central
 - Builds are triggered by changes to source modules or workflow files
 
 ## Important Notes
 
-- This is a **personal fork** for maintaining GlassFish 7.x/8.x support with Jakarta EE 10+
+- This is a **personal fork** for maintaining GlassFish 8.x/9.x support with Jakarta EE 10+
 - For production use with OmniFish EE contributions, use [OmniFish EE Arquillian GlassFish](https://github.com/OmniFish-EE/arquillian-container-glassfish)
 - Upstream project (arquillian-container-glassfish6) is inactive
 - Artifacts published to Maven Central under `io.github.hantsy.arquillian` group ID

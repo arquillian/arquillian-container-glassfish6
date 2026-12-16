@@ -10,12 +10,12 @@
   <modelVersion>4.0.0</modelVersion>
 
   <artifactId>arquillian-glassfish-tests</artifactId>
-  <name>Arquillian Container GlassFish Integration Tests 7.x</name>
+  <name>Arquillian Container GlassFish Integration Tests 8.x</name>
   <description>Integration tests for GlassFish Managed and Remote container adapters</description>
 
   <properties>
-    <glassfish.home>${project.build.directory}/glassfish7</glassfish.home>
-    <cargo.container.id>glassfish7x</cargo.container.id>
+    <glassfish.home>${project.build.directory}/glassfish8</glassfish.home>
+    <cargo.container.id>glassfish8x</cargo.container.id>
   </properties>
 
   <dependencies>
@@ -99,7 +99,7 @@
   </build>
 
   <profiles>
-    <!-- GlassFish 7.x Managed (active by default) -->
+    <!-- GlassFish 8.x Managed (active by default) -->
     <profile>
       <id>managed</id>
       <activation>
@@ -274,12 +274,57 @@
       </build>
     </profile>
 
+    <!-- GlassFish Embedded (boots GlassFish in-process, no external server required) -->
+    <profile>
+      <id>embedded</id>
+      <dependencies>
+        <dependency>
+          <groupId>io.github.hantsy.arquillian</groupId>
+          <artifactId>arquillian-glassfish-embedded</artifactId>
+          <version>${project.version}</version>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+      <build>
+        <testResources>
+          <testResource>
+            <directory>src/test/resources</directory>
+          </testResource>
+          <testResource>
+            <directory>src/test/resources/arq-glassfish-embedded</directory>
+          </testResource>
+        </testResources>
+        <plugins>
+          <!-- Pass system properties to failsafe -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <arquillian.launch>glassfish-embedded</arquillian.launch>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
     <!-- GlassFish 8.x version override -->
     <profile>
       <id>v8</id>
       <properties>
         <glassfish.version>8.0.5</glassfish.version>
         <glassfish.home>${project.build.directory}/glassfish8</glassfish.home>
+        <cargo.container.id>glassfish8x</cargo.container.id>
+      </properties>
+    </profile>
+
+    <!-- GlassFish 9.x version profile -->
+    <profile>
+      <id>v9</id>
+      <properties>
+        <glassfish.version>9.0.0-M4</glassfish.version>
+        <glassfish.home>${project.build.directory}/glassfish9</glassfish.home>
         <cargo.container.id>glassfish8x</cargo.container.id>
       </properties>
     </profile>

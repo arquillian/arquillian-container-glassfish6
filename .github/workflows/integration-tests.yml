@@ -6,6 +6,7 @@ on:
       - "common/**"
       - "managed/**"
       - "remote/**"
+      - "glassfish-embedded/**"
       - "integration-tests/**"
       - "pom.xml"
       - ".github/workflows/integration-tests.yml"
@@ -20,51 +21,12 @@ on:
       - "common/**"
       - "managed/**"
       - "remote/**"
+      - "glassfish-embedded/**"
       - "integration-tests/**"
       - "pom.xml"
       - ".github/workflows/integration-tests.yml"
 
 jobs:
-  gf7-managed:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: 21
-          distribution: "temurin"
-          cache: "maven"
-      - name: Run GF 7 Managed Tests
-        run: ./mvnw -B verify -pl integration-tests -am --file pom.xml
-      - name: Upload GF7 Managed server.log
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: server-log-gf7-managed
-          path: integration-tests/target/glassfish7/glassfish/domains/domain1/logs/server.log
-
-  gf7-remote:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: 21
-          distribution: "temurin"
-          cache: "maven"
-      - name: Run GF 7 Remote Tests
-        run: ./mvnw -B verify -pl integration-tests -am -Premote --file pom.xml
-      - name: Upload GF7 Remote server.log
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: server-log-gf7-remote
-          path: integration-tests/target/cargo/configurations/glassfish7x/cargo-domain/logs/server.log
-
   gf8-managed:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -77,7 +39,7 @@ jobs:
           distribution: "temurin"
           cache: "maven"
       - name: Run GF 8 Managed Tests
-        run: ./mvnw -B verify -pl integration-tests -am -Pmanaged,v8 --file pom.xml
+        run: ./mvnw -B verify -pl integration-tests -am --file pom.xml
       - name: Upload GF8 Managed server.log
         if: failure()
         uses: actions/upload-artifact@v7
@@ -152,3 +114,57 @@ jobs:
           cache: "maven"
       - name: Run GF 8 Remote Docker Tests
         run: ./mvnw -B verify -pl integration-tests -am -Premote-docker --file pom.xml
+
+  gf9-managed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: "temurin"
+          cache: "maven"
+      - name: Run GF 9 Managed Tests
+        run: ./mvnw -B verify -pl integration-tests -am -Pmanaged,v9 --file pom.xml
+      - name: Upload GF9 Managed server.log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-log-gf9-managed
+          path: integration-tests/target/glassfish9/glassfish/domains/domain1/logs/server.log
+
+  gf9-remote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: "temurin"
+          cache: "maven"
+      - name: Run GF 9 Remote Tests
+        run: ./mvnw -B verify -pl integration-tests -am -Premote,v9 --file pom.xml
+      - name: Upload GF9 Remote server.log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-log-gf9-remote
+          path: integration-tests/target/cargo/configurations/glassfish8x/cargo-domain/logs/server.log
+
+  embedded:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: "temurin"
+          cache: "maven"
+      - name: Run GlassFish Embedded Tests
+        run: ./mvnw -B verify -pl integration-tests -am -Pembedded --file pom.xml

@@ -63,7 +63,7 @@
     <mockito-bom.version>5.25.0</mockito-bom.version>
 
     <!-- Glassfish -->
-    <glassfish.version>7.1.1</glassfish.version>
+    <glassfish.version>8.0.5</glassfish.version>
 
     <!-- Jakarta EE API 10.0.0 -->
     <jakartaee-bom.version>10.0.0</jakartaee-bom.version>
@@ -73,6 +73,7 @@
     <module>common</module>
     <module>managed</module>
     <module>remote</module>
+    <module>glassfish-embedded</module>
     <module>integration-tests</module>
   </modules>
 

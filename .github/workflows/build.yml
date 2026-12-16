@@ -6,6 +6,7 @@ on:
       - "common/**"
       - "managed/**"
       - "remote/**"
+      - "glassfish-embedded/**"
       - "integration-tests/**"
       - "pom.xml"
       - ".github/workflows/build.yml"
@@ -20,6 +21,7 @@ on:
       - "common/**"
       - "managed/**"
       - "remote/**"
+      - "glassfish-embedded/**"
       - "integration-tests/**"
       - "pom.xml"
       - ".github/workflows/build.yml"
@@ -52,9 +54,9 @@ jobs:
           cache: "maven"
       - name: Run integration tests
         run: ./mvnw verify -pl common -Pintegration-tests --file pom.xml
-      - name: Upload GF7 Cargo Managed server.log
+      - name: Upload GF8 Cargo Managed server.log
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: server-log-gf7-cargo-managed
-          path: common/target/cargo/configurations/glassfish7x/cargo-domain/logs/server.log
+          name: server-log-gf8-cargo-managed
+          path: common/target/cargo/configurations/glassfish8x/cargo-domain/logs/server.log

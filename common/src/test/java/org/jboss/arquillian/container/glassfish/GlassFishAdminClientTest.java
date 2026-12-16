@@ -1,9 +1,6 @@
 package org.jboss.arquillian.container.glassfish;
 
-import org.jboss.arquillian.container.glassfish.client.ActionResult;
-import org.jboss.arquillian.container.glassfish.client.ApplicationAttribute;
-import org.jboss.arquillian.container.glassfish.client.GlassFishRestClient;
-import org.jboss.arquillian.container.glassfish.client.SubComponents;
+import ee.omnifish.glassfish.admin.rest.AdminRestClient;
 import org.jboss.arquillian.container.spi.client.container.DeploymentException;
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
@@ -12,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.Map;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,13 +18,13 @@ import static org.mockito.Mockito.when;
 
 class GlassFishAdminClientTest {
 
-    private GlassFishRestClient restClient;
+    private AdminRestClient restClient;
     private GlassFishAdminClient adminClient;
     private WebArchive war;
 
     @BeforeEach
     void setUp() {
-        restClient = mock(GlassFishRestClient.class);
+        restClient = mock(AdminRestClient.class);
         var config = new GlassFishContainerConfiguration();
         config.setAdminHost("localhost");
         config.setAdminPort(4848);
@@ -48,11 +45,18 @@ class GlassFishAdminClientTest {
 
     @Test
     void shouldDeploySuccessfully() throws IOException, DeploymentException {
-        when(restClient.deployApplication(any())).thenReturn(
-            ActionResult.fromParsedMap(Map.of("exit_code", "SUCCESS")));
-        when(restClient.getSubComponents("test")).thenReturn(SubComponents.empty());
-        when(restClient.getApplicationAttributes("test")).thenReturn(
-            new ApplicationAttribute("test", "/test"));
+        when(restClient.deploy(any(), any(), any())).thenReturn(null);
+        when(restClient.servlets("test")).thenReturn(List.of());
+
+        var metadata = adminClient.deploy(war);
+        assertNotNull(metadata);
+        assertFalse(metadata.getContexts().isEmpty());
+    }
+
+    @Test
+    void shouldDeploySuccessfullyWithServlets() throws IOException, DeploymentException {
+        when(restClient.deploy(any(), any(), any())).thenReturn("test");
+        when(restClient.servlets("test")).thenReturn(List.of());
 
         var metadata = adminClient.deploy(war);
         assertNotNull(metadata);
@@ -60,9 +64,6 @@ class GlassFishAdminClientTest {
 
     @Test
     void shouldUndeploySuccessfully() throws IOException, DeploymentException {
-        when(restClient.undeployApplication("test", "server")).thenReturn(
-            ActionResult.fromParsedMap(Map.of("exit_code", "SUCCESS")));
-
         assertDoesNotThrow(() -> adminClient.undeploy(war));
     }
 

@@ -9,7 +9,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <artifactId>arquillian-glassfish-common</artifactId>
-  <name>Arquillian Container GlassFish Common 7.x</name>
+  <name>Arquillian Container GlassFish Common 8.x</name>
 
   <dependencies>
     <!-- org.jboss.arquillian -->
@@ -44,6 +44,18 @@
       <scope>test</scope>
     </dependency>
 
+    <!-- Official GlassFish admin API (replaces the custom REST client) -->
+    <dependency>
+      <groupId>ee.omnifish.glassfish</groupId>
+      <artifactId>glassfish-admin-rest</artifactId>
+      <version>2.2.4</version>
+    </dependency>
+    <dependency>
+      <groupId>ee.omnifish.glassfish</groupId>
+      <artifactId>glassfish-admin</artifactId>
+      <version>2.2.4</version>
+    </dependency>
+
   </dependencies>
 
   <profiles>
@@ -57,7 +69,7 @@
             <version>1.10.30</version>
             <configuration>
               <container>
-                <containerId>glassfish7x</containerId>
+                <containerId>glassfish8x</containerId>
                 <artifactInstaller>
                   <groupId>org.glassfish.main.distributions</groupId>
                   <artifactId>glassfish</artifactId>

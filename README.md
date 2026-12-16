@@ -2,7 +2,7 @@
 
 [![Build Status](https://github.com/hantsy/arquillian-container-glassfish-jakarta/actions/workflows/build.yml/badge.svg)](https://github.com/hantsy/arquillian-container-glassfish-jakarta/actions/workflows/build.yml)
 
-Arquillian container adapters for **GlassFish 7.x and 8.x** with **Jakarta EE 10+** support. This project provides both managed and remote container integration for testing Jakarta EE applications.
+Arquillian container adapters for **GlassFish 8.x and 9.x** with **Jakarta EE 10+** support. This project provides managed, remote and embedded container integration for testing Jakarta EE applications.
 
 > [!NOTE]
 > This is a maintained fork of [arquillian-container-glassfish6](https://github.com/arquillian/arquillian-container-glassfish6) (the upstream project is no longer actively maintained).
@@ -11,10 +11,11 @@ Arquillian container adapters for **GlassFish 7.x and 8.x** with **Jakarta EE 10
 
 This fork brings the original project up to date with:
 
-- Support for GlassFish 7.x/8.x and Jakarta EE 10 APIs
+- Support for GlassFish 8.x/9.x and Jakarta EE 10 APIs
 - Java 21+ baseline
 - Arquillian Core 1.10.x with JUnit 5
-- Native `java.net.http.HttpClient` instead of Jersey
+- Official GlassFish admin REST API (`ee.omnifish.glassfish:glassfish-admin-rest`) instead of a custom client
+- GlassFish Embedded container module (boots GlassFish in-process via `glassfish-admin`)
 - Published to Maven Central for easy dependency management
 
 >[!IMPORTANT]
@@ -79,10 +80,11 @@ Once you import the source code into your IDE (such as IntelliJ IDEA), you'll se
 
 ```
 arquillian-container-glassfish-jakarta/
-├── common/                           # Shared utilities: REST client, config, XML parsing
+├── common/                           # Shared utilities: admin client, config
 ├── managed/                          # Managed container adapter (Arquillian controls lifecycle)
 ├── remote/                           # Remote container adapter (connects to running GlassFish)
-├── integration-tests/                # Integration test suite for both adapters
+├── glassfish-embedded/               # Embedded container adapter (boots GlassFish in-process)
+├── integration-tests/                # Integration test suite for all adapters
 ├── pom.xml                           # Parent POM with dependency BOMs
 └── .github/copilot-instructions.md   # Detailed architecture and build commands
 ```
@@ -100,11 +102,17 @@ Build the project with Maven:
 # Run unit tests
 ./mvnw test
 
-# Run integration tests (managed GlassFish 7 by default)
+# Run integration tests with GlassFish 8 (default)
 ./mvnw verify -pl integration-tests
 
-# Run integration tests with GlassFish 8
-./mvnw verify -pl integration-tests -Pmanaged,v8
+# Run integration tests with GlassFish 9
+./mvnw verify -pl integration-tests -Pv9
+
+# Run integration tests with GlassFish 8 remote
+./mvnw verify -pl integration-tests -Premote,v8
+
+# Run integration tests with GlassFish Embedded
+./mvnw verify -pl integration-tests -Pembedded
 ```
 
 ## Contributing

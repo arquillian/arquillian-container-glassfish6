@@ -9,8 +9,8 @@
   </parent>
   <modelVersion>4.0.0</modelVersion>
   <artifactId>arquillian-glassfish-remote</artifactId>
-  <name>Arquillian Container GlassFish Remote 7.x</name>
-  <description>GlassFish 7.x Remote Container integration for the Arquillian Project</description>
+  <name>Arquillian Container GlassFish Remote 8.x</name>
+  <description>GlassFish 8.x Remote Container integration for the Arquillian Project</description>
 
   <dependencies>
     <dependency>
